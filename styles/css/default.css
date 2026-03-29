@@ -224,6 +224,7 @@ body {
 }
 
 .mde-preview {
+    position: relative;
     overflow-y: hidden;
 }
 

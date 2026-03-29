@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "electron": "^1.6.6",
-    "electron-builder": "^10.15.1",
+    "electron-builder": "^26.8.1",
     "electron-winstaller": "^2.5.1",
     "gulp-typedoc": "^2.0.2",
     "mocha": "^3.2.0",
@@ -51,6 +51,17 @@
   },
   "build": {
     "appId": "MDE Editor",
+	"asar": false,
+	"files": [
+      "build/**/*",
+      "assets/**/*",
+      "styles/**/*",
+      "snippets/**/*",
+      "i18n/**/*",
+      "index.html",
+      "exportHTML.html",
+      "node_modules/**/*"
+    ],
     "win": {
       "icon": "./build_resources/icon.ico"
     },

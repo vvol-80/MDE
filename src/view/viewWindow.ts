@@ -11,15 +11,17 @@ import * as os from "os"
 import * as fs from "fs";
 import * as path from "path";
 
+type LayoutMode = "split" | "editorOnly" | "previewOnly";
+
 /**
  * ## Update at v0.1.0
- * 
+ *
  *  - add narrow support
  *  - add `previewView` property
- * 
+ *
  *  the window will turn into **narrow mode** when the window
  *  width is smaller than `ResponsiveWidth`
- * 
+ *
  */
 export class WindowView extends DomWrapper.AppendableDomWrapper implements IDisposable {
 
@@ -45,6 +47,9 @@ export class WindowView extends DomWrapper.AppendableDomWrapper implements IDisp
     private _cssElement: HTMLElement;
     private _platformCssElement: HTMLElement;
     private _theme_filename: string;
+
+    private _layoutMode: LayoutMode = "split";
+    private static readonly LayoutModeStorageKey = "mde.layoutMode";
 
     constructor(themeFilename? : string) {
         super("div", "mde-window");
@@ -98,6 +103,10 @@ export class WindowView extends DomWrapper.AppendableDomWrapper implements IDisp
         this._preview.appendTo(this._dom);
         this._preview_opened = true;
 
+        this._preview.on("toogleEditor", (e: Event) => {
+            this.toogleEditor();
+        });
+
         updateLayoutThunk.call(this);
 
         this._splitter.marginLeft = this._editor.width;
@@ -112,6 +121,9 @@ export class WindowView extends DomWrapper.AppendableDomWrapper implements IDisp
             this._splitter.marginLeft = tmp;
             this._preview.marginLeft = tmp;
             this._preview.width = tmp;
+
+            const initialMode = this.loadLayoutModeFromStorage();
+            this.setLayoutMode(initialMode);
         }, 10);
 
         switch(os.platform()) {
@@ -164,15 +176,47 @@ export class WindowView extends DomWrapper.AppendableDomWrapper implements IDisp
     }
 
     private openPreview() {
+        if (this._preview_opened) {
+            this._preview.element().style.display = "block";
+            return;
+        }
         this._preview.element().style.display = "block";
         if (this._buffer_state) this._preview.bind(this._buffer_state.model);
         this._preview_opened = true;
     }
 
     private closePreview() {
+        if (!this._preview_opened) {
+            this._preview.element().style.display = "none";
+            return;
+        }
         this._preview.element().style.display = "none";
         this._preview.unbind();
         this._preview_opened = false;
+    }
+
+    private loadLayoutModeFromStorage(): LayoutMode {
+        try {
+            if ((window as any).localStorage) {
+                const v = window.localStorage.getItem(WindowView.LayoutModeStorageKey);
+                if (v === "split" || v === "editorOnly" || v === "previewOnly") {
+                    return v;
+                }
+            }
+        } catch (e) {
+            console.log(e);
+        }
+        return "split";
+    }
+
+    private saveLayoutModeToStorage() {
+        try {
+            if ((window as any).localStorage) {
+                window.localStorage.setItem(WindowView.LayoutModeStorageKey, this._layoutMode);
+            }
+        } catch (e) {
+            console.log(e);
+        }
     }
 
     private loadThemeCss() {
@@ -212,19 +256,50 @@ export class WindowView extends DomWrapper.AppendableDomWrapper implements IDisp
 
     tooglePreview() {
         if (this._preview_opened) {
-            this.closePreview();
-            this._editor.width = this.width;
-            this._splitter.element().style.display = "none";
+            this.setLayoutMode("editorOnly");
         } else {
-            this.openPreview();
-
-            this._splitter.element().style.display = "block";
-            let mid = Math.floor(window.innerWidth / 2);
-            this._editor.width = mid;
-            this._splitter.marginLeft = mid;
-            this._preview.marginLeft = mid;
-            this._preview.width = window.innerWidth - mid;
+            this.setLayoutMode("split");
         }
+    }
+
+    toogleEditor() {
+        if (!this._editor.isDisplay) {
+            this.setLayoutMode("split");
+        } else {
+            this.setLayoutMode("previewOnly");
+        }
+    }
+
+    private setLayoutMode(mode: LayoutMode) {
+        if (this._layoutMode === mode) {
+            return;
+        }
+
+        this._layoutMode = mode;
+
+        switch (mode) {
+            case "editorOnly":
+                this.closePreview();
+                this._editor.isDisplay = true;
+                this._splitter.isDisplay = false;
+                break;
+            case "previewOnly":
+                this.openPreview();
+                this._editor.isDisplay = false;
+                this._splitter.isDisplay = false;
+                break;
+            case "split":
+            default:
+                this.openPreview();
+                this._editor.isDisplay = true;
+                this._splitter.isDisplay = true;
+                break;
+        }
+
+        this.saveLayoutModeToStorage();
+
+        const currentWidth = this._width || this.requestWindowSize().x;
+        this.forceSetWidth(currentWidth);
     }
 
     private setUnsavedState() {
@@ -328,6 +403,16 @@ export class WindowView extends DomWrapper.AppendableDomWrapper implements IDisp
     }
 
     private forceSetWidth(w: number) {
+        if (this._layoutMode === "previewOnly") {
+            this._width = w;
+            this._narrowMode = false;
+            this._splitter.isDisplay = false;
+            this._editor.isDisplay = false;
+            this._preview.width = w;
+            this._preview.marginLeft = 0;
+            return;
+        }
+
         if (this._preview_opened) {
             let srcWidth = this._width,
                 srcEditorWidth = this._editor.width;

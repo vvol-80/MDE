@@ -1,4 +1,4 @@
-import {IDisposable, DomWrapper, KeyCode} from "../util"
+import {IDisposable, DomWrapper, KeyCode, i18n as $} from "../util"
 import {ScrollBarView, TrainMoveEvent} from "./viewScrollbar"
 import {PreviewDocumentView} from "./viewPreviewDocument"
 import {TextModel, TextEditEvent} from "../model"
@@ -20,6 +20,26 @@ export class PreviewView extends DomWrapper.FixedElement implements IDisposable 
 
     constructor() {
         super("div", "mde-preview");
+
+        const toggleEditorButton = document.createElement("div");
+        toggleEditorButton.className = "mde-preview-button mde-button";
+        toggleEditorButton.title = $.getString("toolbar.tooglePreview");
+        (toggleEditorButton.style as any).position = "absolute";
+        toggleEditorButton.style.top = "0";
+        toggleEditorButton.style.right = "0";
+        toggleEditorButton.style.width = "36px";
+        toggleEditorButton.style.height = "36px";
+
+        const icon = document.createElement("i");
+        icon.className = "fa fa-eye-slash";
+        toggleEditorButton.appendChild(icon);
+
+        toggleEditorButton.addEventListener("click", () => {
+            let evt = new Event("toogleEditor");
+            this.element().dispatchEvent(evt);
+        });
+
+        this._dom.appendChild(toggleEditorButton);
 
         this._dom.addEventListener("mousemove", (e: MouseEvent) => {
             this._scrollbar.excite();
